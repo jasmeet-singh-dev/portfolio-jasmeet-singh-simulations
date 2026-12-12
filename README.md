@@ -1,6 +1,6 @@
 # Portfolio: simulations
 
-**[Open the site](https://jasmeet-singh-1801.github.io/portfolio-jasmeet-singh-simulations/)**
+**[Open the site](https://jasmeet-singh-dev.github.io/portfolio-jasmeet-singh-simulations/)**
 
 My portfolio site: simulations of physical systems, each one running in the browser. Built with Next.js,
 TypeScript, Tailwind and three.js, with a dark and a light theme.
