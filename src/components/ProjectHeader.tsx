@@ -1,3 +1,4 @@
+import GitHubLink from "@/components/site/GitHubLink";
 import { PROJECTS } from "@/lib/projects";
 
 export default function ProjectHeader({ slug, lead }: { slug: string; lead: string }) {
@@ -8,6 +9,9 @@ export default function ProjectHeader({ slug, lead }: { slug: string; lead: stri
       <p className="eyebrow">Project {index + 1} of {PROJECTS.length}</p>
       <h1 className="mt-3 text-5xl leading-tight sm:text-6xl">{project.title}</h1>
       <p className="mt-4 text-lg text-fg-2">{lead}</p>
+      {project.code && (
+        <div className="mt-5"><GitHubLink href={project.code} label="Code on GitHub" className="h-8 w-8" /></div>
+      )}
       {project.status === "demo" && (
         <p className="mt-4 rounded-lg border border-warn/30 bg-warn/5 px-4 py-3 text-sm text-warn/90">
           Interactive demo of the method, written for this site. The full Python project is being reworked;

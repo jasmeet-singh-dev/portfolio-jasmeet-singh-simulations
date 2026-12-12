@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { HeroDisk } from "@/components/Sims";
+import GitHubLink from "@/components/site/GitHubLink";
 import { PROJECTS } from "@/lib/projects";
 import { BASE_PATH } from "@/lib/site";
 
@@ -40,6 +41,11 @@ const SKILLS: [string, string][] = [
   ["cube", "three.js and WebGL"],
   ["branch", "Git and GitHub Actions"],
   ["terminal", "Linux and LaTeX"],
+];
+
+const QUOTES = [
+  { text: "What I cannot create, I do not understand.", by: "Richard Feynman", source: "on his last blackboard, 1988" },
+  { text: "The purpose of computing is insight, not numbers.", by: "Richard Hamming", source: "Numerical Methods for Scientists and Engineers, 1962" },
 ];
 
 function Eyebrow({ children }: { children: React.ReactNode }) {
@@ -162,15 +168,22 @@ export default function Home() {
             I am a Master&apos;s student in Computational Sciences at Freie Universität Berlin, coming from computer
             science and going deeper into physics and numerical methods.
           </p>
-          <p id="contact" className="mt-5 text-fg-2">
-            Code and history of the projects are on{" "}
-            <a className="text-accent underline underline-offset-4" href="https://github.com/jasmeet-singh-1801">GitHub</a>.
+          <p className="mt-5 text-fg-2">
+            I check the N-body and water simulations against exact solutions and known physics before showing results,
+            and say where a method reaches its limits.
           </p>
+          <div id="contact" className="mt-6">
+            <GitHubLink href="https://github.com/jasmeet-singh-1801" label="Jasmeet Singh on GitHub" className="h-8 w-8" />
+          </div>
         </div>
-        <blockquote className="border-l border-gold/60 pl-6 font-serif text-2xl italic leading-snug text-fg sm:text-3xl">
-          I check the N-body and water simulations against exact solutions and known physics before showing results,
-          and say where a method reaches its limits.
-        </blockquote>
+        <div className="flex flex-col gap-10">
+          {QUOTES.map((q) => (
+            <figure key={q.by} className="border-l border-gold/60 pl-6">
+              <blockquote className="font-serif text-2xl italic leading-snug text-fg sm:text-3xl">“{q.text}”</blockquote>
+              <figcaption className="mt-3 text-sm text-muted">{q.by}, {q.source}</figcaption>
+            </figure>
+          ))}
+        </div>
       </section>
     </div>
   );

@@ -5,6 +5,8 @@ export type Project = {
   tags: string[];
   /** "project": renewed code with checked results; "demo": browser demo of the method, project being reworked */
   status: "project" | "demo";
+  /** public repository */
+  code?: string;
 };
 
 export const PROJECTS: Project[] = [
@@ -14,6 +16,7 @@ export const PROJECTS: Project[] = [
     short: "Symplectic integrators, Barnes-Hut and P3M for large N, real solar-system data, and a study of whether the solar system is stable.",
     tags: ["Python", "Numba", "Barnes-Hut", "Wisdom-Holman", "three.js"],
     status: "project",
+    code: "https://github.com/jasmeet-singh-1801/N-Body_Gravitational_Body_Simulation",
   },
   {
     slug: "turing",
