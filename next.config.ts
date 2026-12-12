@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   output: "export",
   trailingSlash: true,
   images: { unoptimized: true },
-  // "/Portfolio-sim" on GitHub Pages, set by the deploy workflow; empty for local builds
+  // "/<repository name>" on GitHub Pages, set by the deploy workflow; empty for local builds
   basePath: process.env.NEXT_PUBLIC_BASE_PATH || "",
   turbopack: {
     rules: {

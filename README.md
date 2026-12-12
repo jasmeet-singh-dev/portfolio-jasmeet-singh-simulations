@@ -1,4 +1,6 @@
-# Portfolio-sim
+# Portfolio: simulations
+
+**[Open the site](https://jasmeet-singh-1801.github.io/portfolio-jasmeet-singh-simulations/)**
 
 My portfolio site: simulations of physical systems, each one running in the browser. Built with Next.js,
 TypeScript, Tailwind and three.js, with a dark and a light theme.
@@ -40,7 +42,7 @@ variables to the build:
 
 | Variable | Value |
 | --- | --- |
-| `NEXT_PUBLIC_BASE_PATH` | path the site is served under, `/Portfolio-sim` on GitHub Pages |
+| `NEXT_PUBLIC_BASE_PATH` | path the site is served under, `/portfolio-jasmeet-singh-simulations` on GitHub Pages |
 | `SITE_URL` | full address, used in the sitemap and the link previews |
 
 A file from `public/` needs `BASE_PATH` from `src/lib/site.ts` in front of its path; links get it from Next.js.
