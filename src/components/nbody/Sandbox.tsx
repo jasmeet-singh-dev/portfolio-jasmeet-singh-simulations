@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { fitCanvas, whileVisible } from "@/lib/canvas";
 import { bodyColors } from "@/lib/nbody/data";
 import { PRESETS, SOFTENING, System, type Integrator } from "@/lib/nbody/sandbox";
 import { isLight } from "@/lib/theme";
+import { useReducedMotion } from "@/lib/motion";
 
 const MAX_BODIES = 40;
 const STEPS_PER_FRAME = 10;
@@ -48,24 +50,16 @@ function build(preset: string) {
   const s = new System();
   PRESETS[preset].build(s);
   s.centre();
+  s.resetError();
   return s;
-}
-
-function relError(s: System, e0: number) {
-  return Math.abs((s.energy() - e0) / e0);
 }
 
 /** Energy error of both runs against time, log scale from 1e-10 to 10. */
 function drawPlot(c: HTMLCanvasElement, history: Point[], light: boolean) {
   const ctx = c.getContext("2d")!;
   const dpr = devicePixelRatio;
-  const r = c.getBoundingClientRect();
-  const w = Math.round(r.width * dpr);
-  const h = Math.round(r.height * dpr);
-  if (c.width !== w || c.height !== h) {
-    c.width = w;
-    c.height = h;
-  }
+  fitCanvas(c);
+  const { width: w, height: h } = c;
   ctx.clearRect(0, 0, w, h);
   const lo = -10;
   const hi = 1;
@@ -110,7 +104,7 @@ function Segmented<T extends string | number>({ value, options, onChange }: {
   return (
     <div className="flex flex-wrap gap-1 rounded-lg border border-line bg-panel/60 p-1">
       {options.map((o) => (
-        <button key={String(o.value)} title={o.title} onClick={() => onChange(o.value)}
+        <button key={String(o.value)} aria-pressed={o.value === value} title={o.title} onClick={() => onChange(o.value)}
                 className={`flex-1 rounded-md px-2 py-1 text-xs transition ${o.value === value ? "bg-accent/20 text-accent" : "text-muted hover:text-fg"}`}>
           {o.label}
         </button>
@@ -126,15 +120,14 @@ export default function Sandbox() {
   const [method, setMethod] = useState<Integrator>("velocity-verlet");
   const [compare, setCompare] = useState<Integrator | null>(null);
   const [dt, setDt] = useState(PRESETS.planets.dt);
-  const [running, setRunning] = useState(true);
+  const reduce = useReducedMotion();
+  const [chosen, setRunning] = useState<boolean | null>(null);
+  const running = chosen ?? !reduce;
   const [experiment, setExperiment] = useState<number | null>(null);
   const [readout, setReadout] = useState({ t: 0, a: 0, b: null as number | null, n: 0 });
-  const [initial] = useState(() => {
-    const s = build("planets");
-    return { a: s, energy: s.energy() };
-  });
+  const [initial] = useState(() => build("planets"));
   // run a with the chosen integrator, run b (if comparing) with the other one, from the same start
-  const runs = useRef<{ a: System; b: System | null; e0: number; history: Point[] }>({ a: initial.a, b: null, e0: initial.energy, history: [] });
+  const runs = useRef<{ a: System; b: System | null; history: Point[] }>({ a: initial, b: null, history: [] });
   const settings = useRef({ method, compare, dt, running, view: PRESETS.planets.view, clear: false });
   const drag = useRef<{ x: number; y: number; sx: number; sy: number } | null>(null);
 
@@ -143,8 +136,7 @@ export default function Sandbox() {
   }, [method, compare, dt, running]);
 
   const restart = (name: string, withCompare: boolean) => {
-    const a = build(name);
-    runs.current = { a, b: withCompare ? build(name) : null, e0: a.energy(), history: [] };
+    runs.current = { a: build(name), b: withCompare ? build(name) : null, history: [] };
     settings.current.view = PRESETS[name].view;
     settings.current.clear = true;
   };
@@ -183,19 +175,11 @@ export default function Sandbox() {
     const c = canvas.current!;
     const p = plot.current!;
     const ctx = c.getContext("2d")!;
-    const resize = () => {
-      const r = c.getBoundingClientRect();
-      c.width = Math.round(r.width * devicePixelRatio);
-      c.height = Math.round(r.height * devicePixelRatio);
-    };
-    resize();
-    const observer = new ResizeObserver(resize);
-    observer.observe(c);
 
     let frame = 0;
-    let id = 0;
-    const loop = () => {
-      const { a, b, e0, history } = runs.current;
+    return whileVisible(c, () => {
+      fitCanvas(c);
+      const { a, b, history } = runs.current;
       const { method, compare, dt, running } = settings.current;
       if (running) {
         for (let k = 0; k < STEPS_PER_FRAME; k++) {
@@ -255,8 +239,8 @@ export default function Sandbox() {
         }
       }
       if (++frame % 6 === 0) {
-        const ea = relError(a, e0);
-        const eb = b ? relError(b, e0) : null;
+        const ea = a.energyError();
+        const eb = b ? b.energyError() : null;
         if (running) {
           history.push({ t: a.t, a: ea, b: eb });
           if (history.length > HISTORY) runs.current.history = history.filter((_, i) => i % 2 === 0);
@@ -264,19 +248,11 @@ export default function Sandbox() {
         drawPlot(p, runs.current.history, light);
         setReadout({ t: a.t, a: ea, b: eb, n: a.n });
       }
-      id = requestAnimationFrame(loop);
-    };
-    id = requestAnimationFrame(loop);
-    return () => {
-      cancelAnimationFrame(id);
-      observer.disconnect();
-    };
+    });
   }, []);
 
-  const pointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    return [(e.clientX - r.left) * devicePixelRatio, (e.clientY - r.top) * devicePixelRatio];
-  };
+  const pointer = (e: React.PointerEvent<HTMLCanvasElement>) =>
+    [e.nativeEvent.offsetX * devicePixelRatio, e.nativeEvent.offsetY * devicePixelRatio];
   const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const [x, y] = pointer(e);
     drag.current = { x, y, sx: x, sy: y };
@@ -298,8 +274,9 @@ export default function Sandbox() {
     const [vx, vy] = Math.hypot(d.x - d.sx, d.y - d.sy) < 6 * devicePixelRatio ? a.circularVelocity(wx, wy) : [ex - wx, ey - wy];
     a.add(wx, wy, vx, vy, 1e-3);
     // the comparison run gets the same planet, and both errors count from the new state
-    if (b) b.add(wx, wy, vx, vy, 1e-3);
-    runs.current.e0 = a.energy();
+    b?.add(wx, wy, vx, vy, 1e-3);
+    a.resetError();
+    b?.resetError();
     runs.current.history = [];
   };
 
@@ -312,7 +289,7 @@ export default function Sandbox() {
         <p className="eyebrow">Experiments</p>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {EXPERIMENTS.map((e, k) => (
-            <button key={e.title} onClick={() => startExperiment(k)}
+            <button key={e.title} aria-pressed={k === experiment} onClick={() => startExperiment(k)}
                     className={`rounded-xl border px-4 py-3 text-left text-sm transition ${k === experiment ? "border-accent/60 bg-accent/10 text-fg" : "border-line bg-surface text-fg-2 hover:border-line-strong"}`}>
               <span className="mr-2 font-mono text-xs text-faint">{k + 1}</span>{e.title}
             </button>
@@ -327,7 +304,8 @@ export default function Sandbox() {
 
       <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
         <div className="flex flex-col gap-2">
-          <canvas ref={canvas} className="w-full touch-none rounded-xl border border-line bg-space" style={{ height: "var(--sim-h, 32rem)" }}
+          <canvas ref={canvas} className="w-full touch-none rounded-xl border border-line bg-space" style={{ height: "min(var(--sim-h, 32rem), 100vw)" }}
+                  role="img" aria-label="top view of the bodies; click or drag to add a planet"
                   onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={() => { drag.current = null; }} />
           <p className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
             <span><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full bg-fg-2 align-middle" />{NAME[method]}</span>
@@ -357,7 +335,7 @@ export default function Sandbox() {
             <Segmented value={dt} options={STEPS.map((v) => ({ value: v, label: String(v) }))} onChange={(v) => { setDt(v); setExperiment(null); }} />
           </div>
           <div className="flex gap-2">
-            <button className="rounded-md bg-accent/15 px-3 py-1.5 text-accent hover:bg-accent/25" onClick={() => setRunning((r) => !r)}>
+            <button className="rounded-md bg-accent/15 px-3 py-1.5 text-accent hover:bg-accent/25" onClick={() => setRunning(!running)}>
               {running ? "Pause" : "Run"}
             </button>
             <button className="rounded-md bg-panel px-3 py-1.5 hover:bg-line" onClick={() => restart(preset, compare !== null)}>Reset</button>
@@ -369,7 +347,7 @@ export default function Sandbox() {
               <span>Energy error |ΔE/E₀|</span>
               <span className="font-mono">t = {readout.t.toFixed(1)} · {readout.n}/{MAX_BODIES} bodies</span>
             </div>
-            <canvas ref={plot} className="h-28 w-full" aria-label="energy error against time, log scale" />
+            <canvas ref={plot} role="img" className="h-28 w-full" aria-label="energy error against time, log scale" />
             <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 text-xs">
               <dt className="text-muted"><span className="mr-1.5 inline-block h-0.5 w-4 bg-accent align-middle" />{NAME[method]}</dt>
               <dd className="font-mono text-fg">{readout.a.toExponential(1)}</dd>

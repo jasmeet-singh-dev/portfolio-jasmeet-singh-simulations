@@ -11,7 +11,7 @@ export default function SiteFooter() {
           <Logo className="h-7 w-7" />
           <span className="font-serif text-lg">Jasmeet Singh</span>
         </Link>
-        <nav className="flex flex-wrap gap-x-6 gap-y-1 text-muted">
+        <nav aria-label="Footer" className="flex flex-wrap gap-x-6 gap-y-1 text-muted">
           {NAV.map((n) => <Link key={n.href} href={n.href} className="hover:text-fg">{n.label}</Link>)}
         </nav>
         <div className="ml-auto flex items-center gap-5 text-faint">
@@ -22,7 +22,7 @@ export default function SiteFooter() {
           </a>
           <span className="text-xs">Berlin</span>
         </div>
-        <p className="w-full text-xs text-faint">The N-body runs were computed with the Python code on GitHub; the other simulations run in your browser.</p>
+        <p className="w-full text-xs text-faint">The N-body and water runs were computed in Python and are replayed here; the other simulations run in your browser.</p>
       </div>
     </footer>
   );

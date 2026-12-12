@@ -12,6 +12,7 @@ import galaxySnapshots from "@/assets/nbody/report/light/galaxy_snapshots.png";
 import jacobian from "@/assets/nbody/report/light/jacobian.png";
 import jplFrame from "@/assets/nbody/report/light/jpl_frame.png";
 import kepler from "@/assets/nbody/report/light/kepler.png";
+import megno from "@/assets/nbody/report/light/megno.png";
 import parallel from "@/assets/nbody/report/light/parallel.png";
 import precession from "@/assets/nbody/report/light/precession.png";
 import softening from "@/assets/nbody/report/light/softening.png";
@@ -28,6 +29,7 @@ export const LIGHT_FIGURES: Record<string, StaticImageData> = {
   fixed_centres: fixedCentres,
   galaxy_snapshots: galaxySnapshots,
   jacobian: jacobian,
+  megno: megno,
   jpl_frame: jplFrame,
   kepler: kepler,
   parallel: parallel,

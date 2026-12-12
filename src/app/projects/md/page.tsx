@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 
 import Explainer from "@/components/Explainer";
 import { MsdChart, RdfChart, ScalingCharts } from "@/components/md/Charts";
+import Methods from "@/components/md/Methods";
 import ProjectHeader from "@/components/ProjectHeader";
 import SimFrame from "@/components/SimFrame";
-import { MDSim, WaterReplay } from "@/components/Sims";
-import { digits, property, RESULTS } from "@/lib/md/results";
+import { MDSim, TimestepSim, WaterReplay } from "@/components/Sims";
+import { fmt, property, RESULTS } from "@/lib/md/results";
 
 export const metadata: Metadata = {
   title: "Molecular dynamics of liquid water",
@@ -21,19 +22,14 @@ const ROWS: [string, string, string, string][] = [
   ["g_OO first peak (A)", "First peak of g_OO", "Å", "the paper gives 2.70–2.76 Å in its figure, not a table value"],
   ["n_c 3.3 A", "Neighbours within 3.3 Å", "", "slightly high; possibly because we run at the paper's mean density and the paper at constant pressure (not yet checked)"],
   ["n_c 5.5 A", "Neighbours within 5.5 Å", "", "as above"],
-  ["D (1e-5 cm^2/s)", "Self-diffusion, 10⁻⁵ cm²/s", "", "at a 1 fs time step, like the paper; see below"],
+  ["D (1e-5 cm^2/s)", "Self-diffusion, 10⁻⁵ cm²/s", "", "agrees at 1 fs, the paper's step; at 0.25 fs, where all motions share one temperature, it is lower; see below"],
   ["dH_vap (kcal/mol)", "Heat of vaporisation", "kcal/mol", "approximate: the paper does not say how it treats the intramolecular energy"],
-  ["tau_1 H-H (ps)", "Rotation time τ₁, H–H", "ps", "the paper's inaccuracy is about 0.1 ps"],
+  ["tau_1 H-H (ps)", "Rotation time τ₁, H–H", "ps", "slower than in the paper by more than both errors (the paper's is about 0.1 ps); cause not found. Slower still at 0.25 fs, see below"],
   ["tau_1 dipole (ps)", "Rotation time τ₁, dipole", "ps", ""],
   ["tau_2 H-H (ps)", "Rotation time τ₂, H–H", "ps", ""],
-  ["tau_2 dipole (ps)", "Rotation time τ₂, dipole", "ps", ""],
+  ["tau_2 dipole (ps)", "Rotation time τ₂, dipole", "ps", "faster than in the paper by more than both errors; cause not found"],
   ["conserved drift (kJ/mol per molecule per ns)", "Energy drift (with thermostat heat)", "kJ/mol per molecule per ns", ""],
 ];
-
-function fmt(value: number, error: number | null) {
-  const d = digits(error);
-  return error ? `${value.toFixed(d)} ± ${error.toFixed(d)}` : value.toFixed(d);
-}
 
 function ResultsTable() {
   return (
@@ -42,20 +38,23 @@ function ResultsTable() {
         <thead className="bg-panel/60 text-left text-xs text-faint">
           <tr>
             <th className="px-4 py-2 font-normal">Property</th>
-            <th className="px-4 py-2 text-right font-normal">This work</th>
+            <th className="px-4 py-2 text-right font-normal">1 fs</th>
+            <th className="px-4 py-2 text-right font-normal">0.25 fs</th>
             <th className="px-4 py-2 text-right font-normal">Paper (sd)</th>
-            <th className="px-4 py-2 text-right font-normal">Difference</th>
+            <th className="px-4 py-2 text-right font-normal">1 fs vs paper</th>
             <th className="px-4 py-2 font-normal">Note</th>
           </tr>
         </thead>
         <tbody>
           {ROWS.map(([key, label, unit, note]) => {
             const p = property(key);
+            const f = RESULTS.fine?.properties[key];
             const diff = p.paper !== null && key !== "T (K)" ? (100 * (p.mean - p.paper)) / p.paper : null;
             return (
               <tr key={key} className="border-t border-line align-top">
                 <td className="px-4 py-2 text-fg">{label}{unit && !label.includes(unit) && <span className="text-faint"> ({unit})</span>}</td>
                 <td className="whitespace-nowrap px-4 py-2 text-right font-mono tabular-nums text-fg">{fmt(p.mean, p.error)}</td>
+                <td className="whitespace-nowrap px-4 py-2 text-right font-mono tabular-nums text-fg">{f ? fmt(f.mean, f.error) : "–"}</td>
                 <td className="whitespace-nowrap px-4 py-2 text-right font-mono tabular-nums text-fg-2">
                   {p.paper === null ? "–" : `${p.paper}${p.paper_sd !== null ? ` (${p.paper_sd})` : ""}`}
                 </td>
@@ -79,16 +78,76 @@ const built: [string, React.ReactNode][] = [
   ["Performance and tests", "The hot loops (real-space Coulomb, Lennard-Jones, PME spreading and gathering) compiled with Numba; the NumPy versions are kept and the tests compare both. Over a hundred tests, one set for each stage."],
 ];
 
+const STEP_ROWS: [string, string][] = [
+  ["T_rot - T_vib (K)", "Rotation − vibration temperature (K)"],
+  ["D (1e-5 cm^2/s)", "Self-diffusion, 10⁻⁵ cm²/s"],
+  ["tau_1 H-H (ps)", "Rotation time τ₁, H–H (ps)"],
+  ["tau_2 dipole (ps)", "Rotation time τ₂, dipole (ps)"],
+  ["g_OO first peak height", "Height of the first g_OO peak"],
+  ["dH_vap (kcal/mol)", "Heat of vaporisation (kcal/mol)"],
+];
+
+function TimestepTable() {
+  const t = RESULTS.timestep!;
+  return (
+    <div className="mt-4 overflow-x-auto rounded-xl border border-line">
+      <table className="w-full min-w-[36rem] text-sm">
+        <thead className="bg-panel/60 text-left text-xs text-faint">
+          <tr>
+            <th className="px-4 py-2 font-normal">Time step</th>
+            {t.dt_fs.map((dt) => <th key={dt} className="px-4 py-2 text-right font-normal">{dt} fs</th>)}
+            <th className="px-4 py-2 text-right font-normal">ratio</th>
+          </tr>
+        </thead>
+        <tbody>
+          {STEP_ROWS.map(([key, label]) => {
+            const p = t.properties[key];
+            if (!p) return null;
+            return (
+              <tr key={key} className="border-t border-line">
+                <td className="px-4 py-2 text-fg">{label}</td>
+                {p.mean.map((m, k) => (
+                  <td key={k} className="whitespace-nowrap px-4 py-2 text-right font-mono tabular-nums text-fg">{fmt(m, p.error[k])}</td>
+                ))}
+                <td className="px-4 py-2 text-right font-mono tabular-nums text-fg-2">{p.ratio.toFixed(2)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function ThreadNote() {
+  const runs = [RESULTS.thread_scaling, RESULTS.thread_scaling_1000].filter((r) => r !== undefined);
+  if (!runs.length) return null;
+  const best = (r: (typeof runs)[number]) => Math.min(...r.ms_per_step);
+  return (
+    <p className="max-w-3xl text-muted">
+      On several threads:{" "}
+      {runs.map((r, k) => (
+        <span key={k}>
+          {k > 0 && "; "}
+          {r === RESULTS.thread_scaling ? 216 : 1000} molecules go from {r.ms_per_step[0].toFixed(1)} to{" "}
+          {best(r).toFixed(1)} ms per step, {(r.ms_per_step[0] / best(r)).toFixed(1)}× (serial fraction{" "}
+          {r.serial_fraction.toFixed(2)})
+        </span>
+      ))}
+      . The FFTs, bonds, angles and the integrator run on one thread, so by Amdahl&apos;s law no number of threads
+      can give more than about five times.
+    </p>
+  );
+}
+
 function DiffusionStory() {
   const d = property("D (1e-5 cm^2/s)");
   const c = RESULTS.diffusion_checks;
   if (!c) return null;
-  const split = c.temperature_split;
-  const com = ["seed1", "seed2", "seed3"].map((k) => split[k]["centre of mass"]);
-  const fine = split["dt05_seed2"];
-  const half = c.tests["time step 0.5 fs"];
+  const t = RESULTS.timestep;
+  const f = RESULTS.fine?.properties["D (1e-5 cm^2/s)"];
   return (
-    <div className="grid max-w-3xl gap-4">
+    <div className="grid max-w-3xl grid-cols-1 gap-4">
       <div>
         <h3 className="font-medium">Diffusion: a gap that was statistics</h3>
         <p className="mt-2 text-muted">
@@ -101,17 +160,25 @@ function DiffusionStory() {
       <div>
         <h3 className="font-medium">The time step heats the molecules</h3>
         <p className="mt-2 text-muted">
-          A run with half the time step (0.5 fs) gave D = {half.D.toFixed(2)}, far outside that scatter. Splitting the
-          kinetic energy by kind of motion shows why: at 1 fs the thermostat holds the total at 298 K, but the
-          molecules translate at {Math.min(...com).toFixed(0)}–{Math.max(...com).toFixed(0)} K; at 0.5 fs all
-          motions are at {fine["centre of mass"].toFixed(0)} K. Velocity Verlet under-reports the kinetic energy of
-          the fast O–H stretch by a factor 1 − (ωΔt/2)², 12 % at 1 fs (checked exactly on a single oscillator),
-          and the thermostat hands the difference to the other motions. Warmer molecules diffuse faster.
+          A shorter step gave a lower D, far outside that scatter. So three runs of 1 ns each were made at 1, 0.5 and
+          0.25 fs, and the kinetic energy was split by kind of motion: translation of the molecules, their rotation, and
+          the vibration inside them. Velocity Verlet under-reports the kinetic energy of the fast O–H stretch by a
+          factor 1 − (ωΔt/2)², 11 % at 1 fs (checked exactly on a single oscillator); the thermostat holds the total
+          at 298 K, so it hands the difference to the other motions. Warmer molecules diffuse and turn faster.
         </p>
+        {t && <TimestepTable />}
+        {t && f && (
+          <p className="mt-3 text-muted">
+            At 0.25 fs every motion is at the same temperature, so D = {f.mean.toFixed(2)} ± {f.error?.toFixed(2)} is the
+            model&apos;s diffusion at a true 298 K: {Math.abs(100 * (f.mean / (d.paper ?? 1) - 1)).toFixed(0)} % below the
+            paper. The changes do not shrink fourfold when the step is halved (the &quot;ratio&quot; column; 0.25 would
+            mean the error goes as Δt²), so the numbers are not extrapolated to zero step.
+          </p>
+        )}
         <p className="mt-2 text-muted">
           The paper also used 1 fs, but with a leapfrog integrator whose half-step velocities have no such bias, and
           it does not say which velocities its thermostat used. So the 1 fs agreement may be like with like, or a
-          coincidence. Longer runs at 0.5 and 0.25 fs are next, to pin down the model&apos;s diffusion at a true 298 K.
+          coincidence; it cannot be decided from the paper.
         </p>
       </div>
     </div>
@@ -146,8 +213,9 @@ export default function MDPage() {
         <div className="max-w-3xl">
           <h2 className="text-3xl">Results against the published model</h2>
           <p className="mt-3 text-muted">
-            {RESULTS.seeds} independent runs of {production.toFixed(0)} ps each, compared with Table II of Wu, Tepper
-            and Voth, J. Chem. Phys. 124, 024503 (2006). Errors are standard errors from the spread of the runs; the
+            {RESULTS.seeds} independent runs of {production.toFixed(0)} ps each at the paper&apos;s 1 fs step, and three more
+            at 0.25 fs, the smallest step tested; compared with Table II of Wu, Tepper and Voth,
+            J. Chem. Phys. 124, 024503 (2006). Errors are standard errors from the spread of the runs; the
             paper&apos;s brackets are standard deviations. The paper is the check, not the target: nothing was tuned
             to match it. This is the first version of the results.
           </p>
@@ -185,11 +253,14 @@ export default function MDPage() {
           </p>
         </div>
         <ScalingCharts />
+        <ThreadNote />
         <p className="max-w-3xl text-sm text-faint">
-          Measured with the NumPy version, before the Numba kernels, on a machine that was also running simulations;
-          the balanced-α Ewald slope rests on three points.
+          Compiled loops on one thread, on an idle machine; the balanced-α Ewald slope rests on three points. PME
+          grows more slowly than N here because a fixed cost per call is still a large share at small sizes.
         </p>
       </section>
+
+      <Methods />
 
       <section>
         <h2 className="text-3xl">What is inside</h2>
@@ -214,6 +285,19 @@ export default function MDPage() {
         </SimFrame>
       </section>
 
+      <section className="flex flex-col gap-3">
+        <h2 className="text-3xl">Try it yourself: the time step</h2>
+        <p className="max-w-3xl text-muted">
+          The water runs found that a 1 fs step lets the O–H vibration read colder than the rest. The same effect in
+          2D: molecules of two atoms on a stiff bond. Raise the time step and watch the bond&apos;s temperature fall
+          below the others; then switch to multiple time stepping, which moves the bond in small steps and the rest
+          in large ones.
+        </p>
+        <SimFrame title="Time step and multiple time stepping">
+          <TimestepSim />
+        </SimFrame>
+      </section>
+
       <Explainer blocks={[
         {
           title: "How the demo works",
@@ -232,8 +316,9 @@ export default function MDPage() {
             <>
               <p>Charges: the Coulomb force falls off too slowly to cut off, hence Ewald and PME, which take most
                 of the time.</p>
-              <p>Fast vibrations: the O–H stretch has a period of about 9 fs, which limits the time step to 1 fs
-                (or 2 fs with the bonds constrained by SHAKE/RATTLE).</p>
+              <p>Fast vibrations: the O–H stretch has a period of about 9 fs. At a 1 fs step velocity Verlet lets it
+                read about 15 K colder than the rotation; only at 0.25 fs do all motions share one temperature.
+                Constraining the bonds (SHAKE/RATTLE) removes the stretch altogether.</p>
             </>
           ),
         },

@@ -3,7 +3,8 @@
  *   du/dt = Du lap(u) - u v^2 + F (1 - u)
  *   dv/dt = Dv lap(v) + u v^2 - (F + k) v
  * v consumes u to make more v; u is fed in at rate F and v removed at rate F + k. Because v diffuses more
- * slowly than u (Dv = Du / 2), small bumps of v grow into a pattern (Turing instability).
+ * slowly than u (Dv = Du / 2), a strong enough spot of v grows into a pattern. A weak one dies out: the uniform
+ * state u = 1, v = 0 is stable, so this is not Turing's instability, which grows from any small disturbance.
  * Explicit Euler, dt = 1, 9-point Laplacian (weights 0.2 edges, 0.05 corners, -1 centre): stable for Du <= 1.
  */
 const DU = 1.0;

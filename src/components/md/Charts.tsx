@@ -1,6 +1,7 @@
 "use client";
 
 import Plot, { type Series } from "@/components/md/Plot";
+import { ADRESS_RUNS } from "@/lib/md/adress";
 import { property, RESULTS } from "@/lib/md/results";
 
 const mean = (rows: number[][]) => rows[0].map((_, i) => rows.reduce((s, r) => s + r[i], 0) / rows.length);
@@ -81,5 +82,21 @@ export function ScalingCharts() {
       {panel(["all pairs", "cell list"], "Neighbour list of the oxygens")}
       {panel(["Ewald, fixed cutoff", "Ewald, cutoff ~ N^(1/6)", "PME"], "Coulomb force, one call")}
     </div>
+  );
+}
+
+/** Density against distance from the middle of the atomistic slab, both sides folded together. */
+export function AdressChart() {
+  const a = RESULTS.adress;
+  if (!a) return null;
+  const { s_nm, layout, density } = a.profiles;
+  const series: Series[] = Object.entries(ADRESS_RUNS).filter(([k]) => density[k]).map(([k, r]) => ({
+    name: r.name, x: s_nm, y: density[k], color: r.color, width: k === "atomistic" ? 2.5 : 1.5,
+  }));
+  return (
+    <Plot ariaLabel="Density relative to the mean against distance from the middle of the atomistic slab"
+          xLabel="distance from the middle of the atomistic slab (nm)" yLabel="density / mean" hline={1} yMin={0.8}
+          band={{ from: layout.d_at, to: layout.d_at + layout.d_hy, label: "hybrid zone" }}
+          format={(v) => v.toFixed(2)} series={series} />
   );
 }

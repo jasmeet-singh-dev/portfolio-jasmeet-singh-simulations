@@ -1,17 +1,20 @@
 "use client";
 
 import { OrbitControls, OrthographicCamera } from "@react-three/drei";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
+import Scene from "@/components/Scene";
 import { EnergyPlot } from "@/components/nbody/EnergyPlot";
+import { whileVisible } from "@/lib/canvas";
+import { Clock } from "@/lib/clock";
 import { bodyColors, bodyRadii, formatTime, loadManifest, loadRun, themed, type Run, type RunInfo } from "@/lib/nbody/data";
 import { useLight } from "@/lib/theme";
+import { useReducedMotion } from "@/lib/motion";
 
 const MANY_BODIES = 50;
 const TRAIL_FRACTION = 0.25;  // trail length as a fraction of the run
-const PLAY_SECONDS = 20;      // a whole run plays in this time at speed 1, however many frames it has
 
 /** Position of body b at fractional frame f, linear between stored frames. */
 function position(run: Run, f: number, b: number, out: THREE.Vector3) {
@@ -22,28 +25,6 @@ function position(run: Run, f: number, b: number, out: THREE.Vector3) {
   const a = (i * run.bodies + b) * 3;
   const c = (j * run.bodies + b) * 3;
   return out.set(p[a] + w * (p[c] - p[a]), p[a + 1] + w * (p[c + 1] - p[a + 1]), p[a + 2] + w * (p[c + 2] - p[a + 2]));
-}
-
-/** Playback position shared by the scene (advanced every frame) and the controls. */
-class Clock {
-  frame = 0;
-  playing = true;
-  speed = 1;
-  private sinceReport = 0;
-
-  set(changes: Partial<Pick<Clock, "frame" | "playing" | "speed">>) {
-    Object.assign(this, changes);
-  }
-
-  /** Advance by delta seconds; true about ten times a second, when the controls should update. */
-  advance(delta: number, frames: number) {
-    const perSecond = (frames - 1) / PLAY_SECONDS;
-    if (this.playing) this.frame = (this.frame + delta * perSecond * this.speed) % (frames - 1);
-    this.sinceReport += delta;
-    if (this.sinceReport < 0.1) return false;
-    this.sinceReport = 0;
-    return true;
-  }
 }
 
 /**
@@ -210,8 +191,7 @@ function MoonInset({ run, clock }: { run: Run; clock: Clock }) {
       }
       o.stroke();
     }
-    let id = 0;
-    const draw = () => {
+    return whileVisible(c, () => {
       ctx.clearRect(0, 0, size, size);
       ctx.drawImage(orbits, 0, 0);
       ctx.fillStyle = colors[host];
@@ -225,10 +205,7 @@ function MoonInset({ run, clock }: { run: Run; clock: Clock }) {
         ctx.arc(size / 2 + v.x * s, size / 2 - v.y * s, 3, 0, 2 * Math.PI);
         ctx.fill();
       }
-      id = requestAnimationFrame(draw);
-    };
-    id = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(id);
+    });
   }, [run, clock, host, moonKey, zoom, light]);
 
   if (!system) return null;
@@ -242,20 +219,20 @@ function MoonInset({ run, clock }: { run: Run; clock: Clock }) {
       {systems.length > 1 ? (
         <div className="mb-1 flex gap-1 text-[11px]">
           {systems.map((s) => (
-            <button key={s.planet} className={button(s === system)} onClick={() => { setChosen(s.planet); setZoom(1); }}>
+            <button key={s.planet} aria-pressed={s === system} className={button(s === system)} onClick={() => { setChosen(s.planet); setZoom(1); }}>
               {cap(s.planet)}
             </button>
           ))}
         </div>
       ) : null}
       <p className="mb-1 text-[11px] text-muted">{label} around {cap(system.planet)}, true scale</p>
-      <canvas ref={canvas} width={big ? 200 : 150} height={big ? 200 : 150} key={big ? "big" : "small"}
+      <canvas ref={canvas} role="img" aria-label={`${label} around ${cap(system.planet)}`} width={big ? 200 : 150} height={big ? 200 : 150} key={big ? "big" : "small"}
               className={big ? "h-[200px] w-[200px]" : "h-[150px] w-[150px]"} />
       {system.moons.length > 1 ? (
         <div className="mt-1 flex items-center gap-1 text-[11px]">
           <span className="text-faint">zoom</span>
           {ZOOMS.map((z) => (
-            <button key={z} className={button(z === zoom)} onClick={() => setZoom(z)}>{z}×</button>
+            <button key={z} aria-pressed={z === zoom} className={button(z === zoom)} onClick={() => setZoom(z)}>{z}×</button>
           ))}
         </div>
       ) : null}
@@ -271,7 +248,7 @@ function Legend({ run }: { run: Run }) {
     <table className="w-full table-fixed text-sm">
       <thead>
         <tr className="text-left text-xs text-faint">
-          <th className="w-5 pb-1 font-normal" />
+          <th className="w-5 pb-1 font-normal"><span className="sr-only">colour</span></th>
           <th className="pb-1 font-normal">body</th>
           <th className="w-24 pb-1 text-right font-normal">mass</th>
         </tr>
@@ -308,7 +285,9 @@ export default function ReplayViewer({ thumbs }: { thumbs: Thumb[] }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [manifestError, setManifestError] = useState<string | null>(null);
   const [frame, setFrame] = useState(0);
-  const [playing, setPlaying] = useState(true);
+  const reduce = useReducedMotion();
+  const [chosen, setPlaying] = useState<boolean | null>(null);
+  const playing = chosen ?? !reduce;
   const [speed, setSpeed] = useState(1);
   const [trails, setTrails] = useState(true);
   const [clock] = useState(() => new Clock());
@@ -341,10 +320,8 @@ export default function ReplayViewer({ thumbs }: { thumbs: Thumb[] }) {
     setFrame(0);
     setSelected(id);
   };
-  const togglePlaying = () => {
-    clock.set({ playing: !playing });
-    setPlaying(!playing);
-  };
+  useEffect(() => clock.set({ playing }), [clock, playing]);
+  const togglePlaying = () => setPlaying(!playing);
   const changeSpeed = (s: number) => {
     clock.set({ speed: s });
     setSpeed(s);
@@ -359,19 +336,19 @@ export default function ReplayViewer({ thumbs }: { thumbs: Thumb[] }) {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="relative overflow-hidden rounded-xl border border-line bg-space" style={{ height: "var(--sim-h, 32rem)" }}>
           {run && (
-            <Canvas dpr={[1, 2]}>
+            <Scene label={`3D replay: ${run.label}`}>
               <FitView />
               <Playback run={run} clock={clock} onFrame={setFrame} />
               {run.bodies > MANY_BODIES ? <ManyBodies run={run} clock={clock} /> : <FewBodies run={run} clock={clock} trails={trails} />}
               <OrbitControls enableDamping makeDefault />
-            </Canvas>
+            </Scene>
           )}
           {!run && !error && <p className="absolute inset-0 grid place-items-center text-sm text-muted">Loading run…</p>}
           {error && (
             <div className="absolute inset-0 grid place-items-center p-6 text-center text-sm">
               <div>
                 <p className="text-bad">Could not load the data ({error}).</p>
-                <p className="mt-1 text-muted">Check the connection; other runs are not affected.</p>
+                <p className="mt-1 text-muted">{manifestError ? "Check the connection." : "Check the connection; other runs are not affected."}</p>
                 <button onClick={retry} className="mt-3 rounded-md bg-panel px-3 py-1.5 hover:bg-line">Try again</button>
               </div>
             </div>
@@ -398,7 +375,7 @@ export default function ReplayViewer({ thumbs }: { thumbs: Thumb[] }) {
 
           {info && (
             <div>
-              <p className="text-xs uppercase tracking-wide text-accent/80">{info.group}</p>
+              <p className="text-xs uppercase tracking-wide text-accent">{info.group}</p>
               <h3 className="mt-0.5 text-base font-medium text-fg">{info.label}</h3>
               <p className="mt-1 text-muted">{info.description}</p>
             </div>
@@ -457,7 +434,7 @@ export default function ReplayViewer({ thumbs }: { thumbs: Thumb[] }) {
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
             {items.map((t) => (
               <li key={t.id}>
-                <button onClick={() => select(t.id)} title={t.label}
+                <button onClick={() => select(t.id)} aria-pressed={t.id === selected} title={t.label}
                         className={`w-full rounded-lg border p-2 text-left transition ${t.id === selected ? "border-accent/70 bg-accent/10" : "border-line hover:border-faint"}`}>
                   <svg viewBox="-1.05 -1.05 2.1 2.1" className="aspect-square w-full rounded bg-space" aria-hidden="true">
                     {t.paths.map((p, i) => <path key={i} d={p.d} fill="none" stroke={themed(p.color, light)} strokeWidth={0.015} strokeOpacity={0.85} />)}

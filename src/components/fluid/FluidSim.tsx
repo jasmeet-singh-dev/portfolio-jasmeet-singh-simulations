@@ -3,11 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Fluid } from "@/lib/fluid";
+import { fitCanvas, whileVisible } from "@/lib/canvas";
 import { isLight } from "@/lib/theme";
+import { useReducedMotion } from "@/lib/motion";
 
 const N = 96;
 const DT = 0.02;
 const KAPPA = 2e-4;
+const DYE_FADE = 0.999;  // per step, so the jet does not fill the box with dye
 
 type Mode = "dye" | "convection";
 
@@ -37,7 +40,9 @@ export default function FluidSim() {
   const [mode, setMode] = useState<Mode>("dye");
   const [buoyancy, setBuoyancy] = useState(0.5);
   const [jet, setJet] = useState(true);
-  const [running, setRunning] = useState(true);
+  const reduce = useReducedMotion();
+  const [chosen, setRunning] = useState<boolean | null>(null);
+  const running = chosen ?? !reduce;
   const [fluid] = useState(() => swirl(new Fluid(N)));
   const settings = useRef({ mode, buoyancy, jet, running });
   const last = useRef<{ x: number; y: number } | null>(null);
@@ -60,9 +65,8 @@ export default function FluidSim() {
     grid.height = N;
     const gctx = grid.getContext("2d")!;
     const image = gctx.createImageData(N, N);
-    let id = 0;
     let t = 0;
-    const loop = () => {
+    return whileVisible(c, () => {
       const { mode, buoyancy, jet, running } = settings.current;
       if (running) {
         for (let s = 0; s < 2; s++) {
@@ -71,7 +75,7 @@ export default function FluidSim() {
             t += DT;
             fluid.stir(N / 2 + 10 * Math.sin(0.7 * t), 6, 0.025 * Math.sin(1.3 * t), 0.1, 0.35, 3);
           }
-          fluid.step(DT, { buoyancy: mode === "convection" ? buoyancy : 0, kappa: KAPPA, dyeFade: 0.999 });
+          fluid.step(DT, { buoyancy: mode === "convection" ? buoyancy : 0, kappa: KAPPA, dyeFade: DYE_FADE });
         }
       }
       const light = isLight();
@@ -87,20 +91,11 @@ export default function FluidSim() {
         }
       }
       gctx.putImageData(image, 0, 0);
-      const rect = c.getBoundingClientRect();
-      const w = Math.round(rect.width * devicePixelRatio);
-      const h = Math.round(rect.height * devicePixelRatio);
-      if (c.width !== w || c.height !== h) {
-        c.width = w;
-        c.height = h;
-      }
+      fitCanvas(c);
       const side = Math.min(c.width, c.height);
       ctx.imageSmoothingEnabled = true;
       ctx.drawImage(grid, (c.width - side) / 2, (c.height - side) / 2, side, side);
-      id = requestAnimationFrame(loop);
-    };
-    id = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(id);
+    });
   }, [fluid]);
 
   /** pointer position in grid cells, (1, 1) bottom left */
@@ -124,8 +119,8 @@ export default function FluidSim() {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_18rem]">
-      <canvas ref={canvas} className="w-full touch-none rounded-xl border border-line bg-space"
-              style={{ height: "var(--sim-h, 32rem)" }}
+      <canvas ref={canvas} role="img" aria-label="the fluid, coloured by dye or temperature; drag to stir" className="w-full touch-none rounded-xl border border-line bg-space"
+              style={{ height: "min(var(--sim-h, 32rem), 100vw)" }}
               onPointerDown={(e) => { last.current = toGrid(e); }} onPointerMove={onMove}
               onPointerUp={() => { last.current = null; }} onPointerLeave={() => { last.current = null; }} />
       <div className="flex flex-col gap-3 text-sm">
@@ -149,12 +144,12 @@ export default function FluidSim() {
         )}
         <div className="flex gap-2">
           <button className="rounded-md bg-accent/15 px-3 py-1.5 text-accent hover:bg-accent/25"
-                  onClick={() => setRunning((r) => !r)}>{running ? "Pause" : "Run"}</button>
+                  onClick={() => setRunning(!running)}>{running ? "Pause" : "Run"}</button>
           <button className="rounded-md bg-panel px-3 py-1.5 hover:bg-line" onClick={() => restart(mode)}>Restart</button>
         </div>
         <p className="text-muted">
           {mode === "dye"
-            ? "Drag through the fluid to stir it. The dye is carried along; it smears out slowly because the advection scheme interpolates."
+            ? "Drag through the fluid to stir it. The dye is carried along; it smears out because the advection scheme interpolates, and it fades a little each step so the jet does not fill the box."
             : "The bottom wall is hot, the top cold. Warm fluid rises, cold fluid sinks, and the small initial noise grows into convection cells. Drag to disturb them."}
         </p>
       </div>

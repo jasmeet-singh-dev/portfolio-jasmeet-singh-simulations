@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { HeroDisk } from "@/components/Sims";
 import { PROJECTS } from "@/lib/projects";
+import { BASE_PATH } from "@/lib/site";
 
 // stroke icons on a 24 px grid
 const ICONS: Record<string, React.ReactNode> = {
@@ -73,7 +74,7 @@ export default function Home() {
           </h1>
           <p className="mt-7 max-w-xl text-lg text-fg-2">
             Gravity, fluids, molecules and patterns: I write the numerical methods behind them, check them against
-            what is known exactly, make them fast, and show what they do. Every project below runs in your browser.
+            what is known exactly, make them fast, and show what they do. Every project below can be tried in your browser.
           </p>
           <div className="pointer-events-auto mt-9 flex flex-wrap gap-4">
             <Link href="#projects" className="gold-button inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-medium shadow-lg shadow-accent/10 transition hover:brightness-105">
@@ -85,7 +86,7 @@ export default function Home() {
           </div>
           <p className="mt-12 flex items-center gap-3 text-xs text-faint">
             <span className="flex h-7 w-4 justify-center rounded-full border border-faint pt-1.5">
-              <span className="h-1.5 w-px animate-bounce bg-faint" />
+              <span className="h-1.5 w-px motion-safe:animate-bounce bg-faint" />
             </span>
             Scroll to explore
           </p>
@@ -107,9 +108,9 @@ export default function Home() {
             <Link key={p.slug} href={`/projects/${p.slug}`}
                   className="lift group grid overflow-hidden rounded-2xl border border-line bg-surface hover:border-accent/50 sm:grid-cols-[1fr_1.05fr]">
               <div className="relative aspect-[4/3] bg-space sm:aspect-auto">
-                <Image src={`/thumbs/${p.slug}.png`} alt="" fill sizes="(min-width: 1024px) 280px, (min-width: 640px) 50vw, 100vw"
+                <Image src={`${BASE_PATH}/thumbs/${p.slug}.png`} alt="" fill sizes="(min-width: 1024px) 280px, (min-width: 640px) 50vw, 100vw"
                        className="object-cover transition duration-500 group-hover:scale-[1.03] light:hidden" />
-                <Image src={`/thumbs/light/${p.slug}.png`} alt="" fill sizes="(min-width: 1024px) 280px, (min-width: 640px) 50vw, 100vw"
+                <Image src={`${BASE_PATH}/thumbs/light/${p.slug}.png`} alt="" fill sizes="(min-width: 1024px) 280px, (min-width: 640px) 50vw, 100vw"
                        className="hidden object-cover transition duration-500 group-hover:scale-[1.03] light:block" />
                 <span className={`absolute left-3 top-3 rounded-full border border-line-strong bg-space/85 px-2.5 py-0.5 text-xs ${p.status === "project" ? "text-ok" : "text-warn"}`}>
                   {p.status === "project" ? "Renewed project" : "Browser demo"}
@@ -163,11 +164,11 @@ export default function Home() {
           </p>
           <p id="contact" className="mt-5 text-fg-2">
             Code and history of the projects are on{" "}
-            <a className="text-accent underline-offset-4 hover:underline" href="https://github.com/jasmeet-singh-1801">GitHub</a>.
+            <a className="text-accent underline underline-offset-4" href="https://github.com/jasmeet-singh-1801">GitHub</a>.
           </p>
         </div>
         <blockquote className="border-l border-gold/60 pl-6 font-serif text-2xl italic leading-snug text-fg sm:text-3xl">
-          In every project I check the numerics against exact solutions and known physics before showing results,
+          I check the N-body and water simulations against exact solutions and known physics before showing results,
           and say where a method reaches its limits.
         </blockquote>
       </section>

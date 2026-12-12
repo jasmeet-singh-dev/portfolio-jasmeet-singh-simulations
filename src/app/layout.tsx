@@ -3,6 +3,7 @@ import { IBM_Plex_Mono, Instrument_Serif, Inter } from "next/font/google";
 
 import SiteFooter from "@/components/site/SiteFooter";
 import SiteHeader from "@/components/site/SiteHeader";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
@@ -10,8 +11,11 @@ const display = Instrument_Serif({ variable: "--font-display", subsets: ["latin"
 const mono = IBM_Plex_Mono({ variable: "--font-plex-mono", subsets: ["latin"], weight: ["400", "500"] });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(new URL(SITE_URL).origin),  // Next.js adds the base path itself
   title: { default: "Jasmeet Singh: simulations", template: "%s | Jasmeet Singh" },
   description: "Physical simulations and numerical methods: N-body gravity, molecular dynamics, fluids and pattern formation.",
+  openGraph: { type: "website", siteName: "Jasmeet Singh" },
+  twitter: { card: "summary_large_image" },
 };
 
 // runs before the first paint: the saved choice, else the system setting

@@ -25,8 +25,10 @@ export default function TuringPage() {
             <>
               <p>Gray-Scott model: ∂u/∂t = D<sub>u</sub>∇²u − uv² + F(1 − u) and ∂v/∂t = D<sub>v</sub>∇²v + uv² − (F + k)v.
                 v turns u into more v; u is fed in at rate F, v removed at rate F + k.</p>
-              <p>Because v spreads half as fast as u, a small bump of v can grow while the surrounding u holds it in
-                check: the diffusion-driven (Turing) instability. F and k decide which pattern wins.</p>
+              <p>Because v spreads half as fast as u, a strong enough spot of v feeds itself and spreads until the u around
+                it is used up. F and k decide which pattern wins.</p>
+              <p>A weak trace of v dies out, so the pattern has to be started by a push. In Turing&apos;s own mechanism the
+                uniform mixture is unstable and any small disturbance grows.</p>
             </>
           ),
         },

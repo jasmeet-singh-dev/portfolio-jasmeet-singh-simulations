@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 
 import { GrayScott, PATTERNS } from "@/lib/turing";
+import { fitCanvas, whileVisible } from "@/lib/canvas";
 import { isLight } from "@/lib/theme";
+import { useReducedMotion } from "@/lib/motion";
 
 const N = 200;
 
@@ -18,7 +20,9 @@ export default function TuringSim() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [pattern, setPattern] = useState("coral");
   const [speed, setSpeed] = useState(12);
-  const [running, setRunning] = useState(true);
+  const reduce = useReducedMotion();
+  const [chosen, setRunning] = useState<boolean | null>(null);
+  const running = chosen ?? !reduce;
   const [sim] = useState(() => new GrayScott(N, N));
   const settings = useRef({ pattern, speed, running });
   const painting = useRef(false);
@@ -35,8 +39,7 @@ export default function TuringSim() {
     grid.height = N;
     const gctx = grid.getContext("2d")!;
     const image = gctx.createImageData(N, N);
-    let id = 0;
-    const loop = () => {
+    return whileVisible(c, () => {
       const { pattern, speed, running } = settings.current;
       const { F, k } = PATTERNS[pattern];
       if (running) for (let s = 0; s < speed; s++) sim.step(F, k);
@@ -49,20 +52,11 @@ export default function TuringSim() {
         image.data[4 * i + 3] = 255;
       }
       gctx.putImageData(image, 0, 0);
-      const r = c.getBoundingClientRect();
-      const w = Math.round(r.width * devicePixelRatio);
-      const h = Math.round(r.height * devicePixelRatio);
-      if (c.width !== w || c.height !== h) {
-        c.width = w;
-        c.height = h;
-      }
+      fitCanvas(c);
       const side = Math.min(c.width, c.height);
       ctx.imageSmoothingEnabled = true;
       ctx.drawImage(grid, (c.width - side) / 2, (c.height - side) / 2, side, side);
-      id = requestAnimationFrame(loop);
-    };
-    id = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(id);
+    });
   }, [sim]);
 
   const paint = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -76,8 +70,8 @@ export default function TuringSim() {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_18rem]">
-      <canvas ref={canvas} className="w-full touch-none rounded-xl border border-line bg-space"
-              style={{ height: "var(--sim-h, 32rem)" }}
+      <canvas ref={canvas} role="img" aria-label="concentration of v; drag to add more" className="w-full touch-none rounded-xl border border-line bg-space"
+              style={{ height: "min(var(--sim-h, 32rem), 100vw)" }}
               onPointerDown={(e) => { painting.current = true; paint(e); }}
               onPointerMove={(e) => painting.current && paint(e)}
               onPointerUp={() => { painting.current = false; }} onPointerLeave={() => { painting.current = false; }} />
@@ -97,7 +91,7 @@ export default function TuringSim() {
         </label>
         <div className="flex gap-2">
           <button className="rounded-md bg-accent/15 px-3 py-1.5 text-accent hover:bg-accent/25"
-                  onClick={() => setRunning((r) => !r)}>{running ? "Pause" : "Run"}</button>
+                  onClick={() => setRunning(!running)}>{running ? "Pause" : "Run"}</button>
           <button className="rounded-md bg-panel px-3 py-1.5 hover:bg-line" onClick={() => sim.reset()}>Restart</button>
         </div>
         <p className="text-muted">

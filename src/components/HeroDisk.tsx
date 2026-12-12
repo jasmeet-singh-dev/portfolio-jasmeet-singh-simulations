@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
+import { fitCanvas, whileVisible } from "@/lib/canvas";
 import { isLight } from "@/lib/theme";
 
 const PARTICLES = 900;
@@ -46,20 +47,14 @@ export default function HeroDisk() {
       ctx.fill();
     };
 
-    let id = 0;
     let last = performance.now();
-    const loop = (now: number) => {
+    return whileVisible(c, (now) => {
       const dt = reduce ? 0 : Math.min(0.05, (now - last) / 1000);
       last = now;
       light = isLight();
-      const rect = c.getBoundingClientRect();
+      fitCanvas(c);
       const dpr = devicePixelRatio;
-      const w = Math.round(rect.width * dpr);
-      const h = Math.round(rect.height * dpr);
-      if (c.width !== w || c.height !== h) {
-        c.width = w;
-        c.height = h;
-      }
+      const { width: w, height: h } = c;
       const wide = w > 900 * dpr;
       const cx = (wide ? 0.72 : 0.5) * w;
       const cy = 0.48 * h;
@@ -93,11 +88,7 @@ export default function HeroDisk() {
         glow(cx + ex * cos - ey * sin, cy + ex * sin + ey * cos, 3.2 * dpr, p.color);
       });
       glow(cx, cy, 6 * dpr, [255, 200, 120]);
-
-      id = requestAnimationFrame(loop);
-    };
-    id = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(id);
+    });
   }, []);
 
   return <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 h-full w-full" />;

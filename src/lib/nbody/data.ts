@@ -1,3 +1,6 @@
+import { fetchBytes, fetchJson } from "@/lib/fetch";
+import { BASE_PATH } from "@/lib/site";
+
 export type RunInfo = {
   id: string;
   title: string;
@@ -26,19 +29,15 @@ export type Run = RunInfo & {
   positions: Float32Array;
 };
 
-const BASE = "/data/nbody";
+const BASE = `${BASE_PATH}/data/nbody`;
 
 export async function loadManifest(): Promise<RunInfo[]> {
-  const res = await fetch(`${BASE}/manifest.json`);
-  if (!res.ok) throw new Error(`manifest.json: ${res.status}`);
-  return (await res.json()).runs;
+  return (await fetchJson<{ runs: RunInfo[] }>(`${BASE}/manifest.json`)).runs;
 }
 
 export async function loadRun(info: RunInfo): Promise<Run> {
-  const res = await fetch(`${BASE}/${info.file}`);
-  if (!res.ok) throw new Error(`${info.file}: ${res.status}`);
   // little endian, written by scripts/export_web.py in the simulation repo
-  const buffer = await res.arrayBuffer();
+  const buffer = await fetchBytes(`${BASE}/${info.file}`, info.frames * info.bodies * 3 * (info.dtype === "float32" ? 4 : 2));
   if (info.dtype === "float32") return { ...info, positions: new Float32Array(buffer) };
   const raw = new Int16Array(buffer);
   const positions = new Float32Array(raw.length);

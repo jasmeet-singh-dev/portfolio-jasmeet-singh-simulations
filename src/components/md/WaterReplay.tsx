@@ -1,14 +1,16 @@
 "use client";
 
 import { OrbitControls } from "@react-three/drei";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
+import Scene from "@/components/Scene";
+import { Clock } from "@/lib/clock";
 import { loadLiquid, type Trajectory } from "@/lib/md/data";
 import { useLight } from "@/lib/theme";
+import { useReducedMotion } from "@/lib/motion";
 
-const PLAY_SECONDS = 20;  // the whole window plays in this time at speed 1
 const O_RADIUS = 0.055;   // nm, drawn smaller than the atoms' size so the network can be seen
 const H_RADIUS = 0.032;
 
@@ -16,25 +18,6 @@ const COLORS = {
   dark: { o: "#ff5a5f", h: "#e8ecf3", bond: "#9aa5b8", hbond: "#4cc9f0", box: "#3a4256" },
   light: { o: "#d62839", h: "#8892a6", bond: "#6b7690", hbond: "#0284c7", box: "#c5cbd9" },
 };
-
-class Clock {
-  frame = 0;
-  playing = true;
-  speed = 1;
-  private sinceReport = 0;
-
-  set(changes: Partial<Pick<Clock, "frame" | "playing" | "speed">>) {
-    Object.assign(this, changes);
-  }
-
-  advance(delta: number, frames: number) {
-    if (this.playing) this.frame = (this.frame + (delta * this.speed * (frames - 1)) / PLAY_SECONDS) % (frames - 1);
-    this.sinceReport += delta;
-    if (this.sinceReport < 0.1) return false;
-    this.sinceReport = 0;
-    return true;
-  }
-}
 
 /**
  * Atom positions at fractional frame f into out (atoms * 3). Between two stored frames a molecule may have been
@@ -191,10 +174,13 @@ export default function WaterReplay() {
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [frame, setFrame] = useState(0);
-  const [playing, setPlaying] = useState(true);
+  const reduce = useReducedMotion();
+  const [chosen, setPlaying] = useState<boolean | null>(null);
+  const playing = chosen ?? !reduce;
   const [speed, setSpeed] = useState(1);
   const [hbonds, setHbonds] = useState(true);
-  const [spin, setSpin] = useState(true);
+  const [spinChosen, setSpin] = useState<boolean | null>(null);
+  const spin = spinChosen ?? !reduce;
   const [clock] = useState(() => new Clock());
   const light = useLight();
   const colors = light ? COLORS.light : COLORS.dark;
@@ -207,7 +193,8 @@ export default function WaterReplay() {
 
   const perMolecule = useMemo(() => traj?.hbond_counts.map((n) => n / traj.molecules) ?? [], [traj]);
   const time = (f: number) => (traj ? traj.t0_ps + f * traj.dt_ps : 0);
-  const togglePlaying = () => { clock.set({ playing: !playing }); setPlaying(!playing); };
+  useEffect(() => clock.set({ playing }), [clock, playing]);
+  const togglePlaying = () => setPlaying(!playing);
   const changeSpeed = (s: number) => { clock.set({ speed: s }); setSpeed(s); };
   const seek = (f: number) => { clock.set({ frame: f }); setFrame(f); };
 
@@ -215,12 +202,12 @@ export default function WaterReplay() {
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="relative overflow-hidden rounded-xl border border-line bg-space" style={{ height: "var(--sim-h, 32rem)" }}>
         {traj && (
-          <Canvas dpr={[1, 2]} camera={{ position: [2.6, 1.6, 3.2], fov: 40, near: 0.05, far: 50 }}>
+          <Scene label="3D replay of liquid water" camera={{ position: [2.6, 1.6, 3.2], fov: 40, near: 0.05, far: 50 }}>
             <ambientLight intensity={1.1} />
             <directionalLight position={[3, 5, 4]} intensity={2} />
             <Molecules traj={traj} clock={clock} hbonds={hbonds} light={light} onFrame={setFrame} />
             <OrbitControls enableDamping makeDefault autoRotate={spin} autoRotateSpeed={0.6} />
-          </Canvas>
+          </Scene>
         )}
         {!traj && !error && <p className="absolute inset-0 grid place-items-center text-sm text-muted">Loading trajectory (1 MB)…</p>}
         {error && (
@@ -240,7 +227,7 @@ export default function WaterReplay() {
 
       <aside className="flex min-w-0 flex-col gap-4 rounded-xl border border-line bg-surface p-4 text-sm">
         <div>
-          <p className="text-xs uppercase tracking-wide text-accent/80">Liquid water, 298 K</p>
+          <p className="text-xs uppercase tracking-wide text-accent">Liquid water, 298 K</p>
           <p className="mt-1 text-muted">
             {traj ? `${traj.molecules} flexible SPC/Fw molecules in a periodic box ${traj.box_nm.toFixed(3)} nm wide, ` +
               `${traj.density_g_cm3} g/cm³. ${((traj.frames - 1) * traj.dt_ps).toFixed(0)} ps of one production run, ` +

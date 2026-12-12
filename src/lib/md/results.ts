@@ -10,6 +10,8 @@ export type Property = {
   paper_sd: number | null;
 };
 
+type Threads = { threads: number[]; ms_per_step: number[]; serial_fraction: number; load_average: number };
+
 export type Results = {
   seeds: number;
   fit_ps: number[];
@@ -27,7 +29,32 @@ export type Results = {
   };
   rotation?: Record<string, { mean: number; error: number | null; per_seed: number[]; paper: number }>;
   kernel_speedup?: { per_step_ms: { numpy_ms: number; compiled_ms: number } };
-  thread_scaling?: { threads: number[]; ms_per_step: number[]; serial_fraction: number; load_average: number };
+  thread_scaling?: Threads;
+  thread_scaling_1000?: Threads;
+  fine?: { dt_fs: number; properties: Record<string, { mean: number; error: number | null }> };
+  timestep?: {
+    dt_fs: number[];
+    skip_ps: number;
+    temperatures: Record<string, Record<"T_trans" | "T_rot" | "T_vib" | "gap", number[]>>;
+    properties: Record<string, { mean: number[]; error: number[]; ratio: number }>;
+  };
+  multiscale?: { methods: string[]; properties: Record<string, { mean: number[]; error: number[] }> };
+  coarse?: {
+    D_atomistic: number;
+    seconds_per_ps_atomistic: number;
+    ibi_iterations: number;
+    noise_40ps: number;
+    fm_share_explained: number;
+    models: Record<string, { rms_g_error: number; pressure_bar: number[]; D_cg: number; seconds_per_ps: number }>;
+  };
+  adress?: {
+    runs: Record<string, { zones: Record<"at" | "hy" | "cg", number>; first_shell: number; g_rms_difference: number | null }>;
+    profiles: {
+      s_nm: number[];
+      layout: { centre: number; d_at: number; d_hy: number };
+      density: Record<string, number[]>;
+    };
+  };
 };
 
 export const RESULTS = results as Results;
@@ -41,7 +68,12 @@ export function property(key: string): Property {
 }
 
 /** Digits so that the error has two significant figures (as liquid_analysis.py prints it). */
-export function digits(error: number | null, fallback = 3): number {
+function digits(error: number | null, fallback = 3): number {
   if (!error) return fallback;
   return Math.max(0, 1 - Math.floor(Math.log10(error)));
+}
+
+export function fmt(value: number, error: number | null): string {
+  const d = digits(error);
+  return error ? `${value.toFixed(d)} ± ${error.toFixed(d)}` : value.toFixed(d);
 }

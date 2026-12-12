@@ -6,6 +6,7 @@ import barnesHut from "@/assets/nbody/report/dark/barnes_hut.png";
 import bigGalaxy from "@/assets/nbody/report/dark/big_galaxy.png";
 import eulerInstability from "@/assets/nbody/report/dark/euler_instability.png";
 import falseChaos from "@/assets/nbody/report/dark/false_chaos.png";
+import megno from "@/assets/nbody/report/dark/megno.png";
 import precession from "@/assets/nbody/report/dark/precession.png";
 import Explainer from "@/components/Explainer";
 import ReportFigure from "@/components/nbody/ReportFigure";
@@ -44,7 +45,7 @@ const figures: { image: StaticImageData; name: string; title: string; text: Reac
     image: precession,
     name: "precession",
     title: "Why the solar system needs a better integrator",
-    text: <>Velocity Verlet with a 1-day step turns Mercury&apos;s perihelion by <N k="precVerletOne" /> arcseconds per century; the real value is about 532. Wisdom-Holman gives <N k="precWHFour" /> with a 4-day step. The false precession drives Mars&apos; eccentricity to <N k="marsEmaxVerlet" /> within 200 000 years.</>,
+    text: <>Velocity Verlet with a 1-day step turns Mercury&apos;s perihelion by <N k="precVerletOne" /> arcseconds per century; a converged run gives <N k="precRef" />. Wisdom-Holman gives <N k="precWHFour" /> with a 4-day step. (The textbook value is 532; here the angle is measured in the reference plane and fitted over 1000 years.) The false precession drives Mars&apos; eccentricity to <N k="marsEmaxVerlet" /> within 200 000 years.</>,
   },
   {
     image: falseChaos,
@@ -162,23 +163,35 @@ export default async function NBodyPage() {
         <h2 className="text-3xl">Is the solar system stable?</h2>
         <p className="mt-3 text-muted">
           Published long integrations find that the planets&apos; positions become unpredictable after a few million
-          years (Laskar 1989; Sussman &amp; Wisdom 1992). I am measuring this with four perturbed copies of the solar
+          years (Laskar 1989; Sussman &amp; Wisdom 1992). I measured this with four perturbed copies of the solar
           system over 50 million years.
         </p>
         <p className="mt-3 text-muted">
-          So far the orbits stay bounded for <N k="stabYears" /> million years: the semi-major axes barely move,
+          The orbits stay bounded for <N k="stabYears" /> million years: the semi-major axes barely move,
           Mercury&apos;s eccentricity reaches <N k="stabMercuryEmax" /> and the energy error stays below{" "}
-          <N k="stabEnergy" />. The Lyapunov time is not settled yet. With a 4-day step the separation of nearby
-          orbits still grows like a regular orbit&apos;s, with no chaos in 50 million years, unlike the published
-          results. With an 8-day step it grows exponentially, at <N k="stabLamEight" /> e-folds per million years, but
-          the bursts start when Mercury&apos;s orbit gets eccentric, which points to a step too large for Mercury
-          rather than real chaos.
+          <N k="stabEnergy" />. General relativity of the Sun, which is known to matter for Mercury&apos;s long-term
+          chaos, is included as an extra potential: it raises Mercury&apos;s precession from <N k="precNewton" /> to{" "}
+          <N k="precGR" /> arcseconds per century, <N k="precGRDiff" /> more, against 43 from theory.
         </p>
         <p className="mt-3 text-muted">
-          Two checks are next: the general-relativistic advance of Mercury&apos;s perihelion (43&Prime; per century,
-          now added to the integrator), which is known to matter for Mercury&apos;s long-term chaos, and a smaller
-          step to show the 4-day result has converged.
+          The chaos indicator MEGNO settles at 2 for regular motion and grows for chaos. For the whole motion it
+          stays at 2 for 50 million years with a 4-day step (<N k="megnoFour" />; with relativity{" "}
+          <N k="megnoFourGR" />, and <N k="megnoTwoGR" /> with a 2-day step), while an 8-day step reaches{" "}
+          <N k="megnoEight" />: chaos made by the step, not by the planets. That does not contradict the published
+          results, because the shear of the orbits hides a 5 million year Lyapunov time for about 100 million years.
+          The slow (secular) part of Mercury&apos;s motion has much less shear. It stays near 2 for{" "}
+          <N k="megnoSecHalfYears" /> million years and then rises to <N k="megnoSecEndMin" />–<N k="megnoSecEndMax" />{" "}
+          by <N k="megnoSecYears" /> million: a first sign of Mercury&apos;s chaos, not yet a measurement of its
+          Lyapunov time, which would need runs of a few hundred million years.
         </p>
+        <figure className="mt-6 flex flex-col gap-3">
+          <ReportFigure image={megno} name="megno" alt="MEGNO chaos indicator over 50 million years" />
+          <figcaption className="text-sm text-muted">
+            Left: MEGNO of the whole motion, four copies per run; dashed, a model with shear and a 5 million year
+            Lyapunov time. Right: MEGNO of the secular part of Mercury&apos;s orbit, four copies, 4-day step with
+            relativity.
+          </figcaption>
+        </figure>
       </section>
 
     </div>

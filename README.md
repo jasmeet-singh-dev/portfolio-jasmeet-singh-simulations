@@ -13,24 +13,37 @@ the simulation repositories.
 | `/projects/nbody/validation` | How the N-body results are checked against exact solutions and known physics |
 | `/projects/turing` | Turing patterns (reaction-diffusion), computed in the browser |
 | `/projects/fluid` | Incompressible Navier-Stokes, computed in the browser |
-| `/projects/md` | Molecular dynamics, computed in the browser |
+| `/projects/md` | Molecular dynamics of liquid water: a run computed in Python and replayed in 3D, the results against the published model, and two small live simulations |
 
 ## Development
 
-Needs Node.js 20 or newer. No environment variables or other configuration are needed.
+Needs Node.js 20 or newer. Local builds need no environment variables.
 
 ```bash
 npm install
 npm run dev        # http://localhost:3000
 npm run lint
 npx tsc --noEmit   # type check
-npm run build && npm start
+npm test           # simulation code and data files (Node's own test runner)
+npm run build      # static site in out/
+npm start          # serve out/ on http://localhost:3000 (needs Python 3)
 ```
 
 `npm run build` prerenders every page as static content (`/`, `/projects/nbody`,
 `/projects/nbody/validation`, `/projects/turing`, `/projects/fluid`, `/projects/md`).
 
-`next dev` writes an `AGENTS.md` with notes for coding assistants; it is ignored by git.
+## Deployment
+
+`.github/workflows/deploy.yml` lints, tests and builds every pull request, and publishes every push to `main` on GitHub
+Pages. It needs one setting in the repository: Settings > Pages > Source: "GitHub Actions". The workflow passes two
+variables to the build:
+
+| Variable | Value |
+| --- | --- |
+| `NEXT_PUBLIC_BASE_PATH` | path the site is served under, `/Portfolio-sim` on GitHub Pages |
+| `SITE_URL` | full address, used in the sitemap and the link previews |
+
+A file from `public/` needs `BASE_PATH` from `src/lib/site.ts` in front of its path; links get it from Next.js.
 
 ## Data from the simulation repositories
 
@@ -47,9 +60,23 @@ python scripts/export_web.py --report-to ../portfolio-site --only none   # repor
 | Path | Content |
 | --- | --- |
 | `public/data/nbody/manifest.json` | runs: names, masses, time per frame, energy error |
-| `public/data/nbody/<run>.bin` | positions as little-endian int16, frame by frame, scaled by the run's `extent` / 32767 |
-| `src/data/nbody-report.json` | numbers from the report (`<N k="..." />` shows one), the same values as its `numbers.tex` |
+| `public/data/nbody/<run>.bin` | positions frame by frame, little-endian, divided by the run's `extent`: float32, or int16 (times 32767) for the galaxies |
+| `src/data/nbody-report.json` | numbers from the report (`<N k="..." />` shows one) |
 | `src/assets/nbody/report/{light,dark}/` | report figures, one version per theme |
+
+The water page uses a run and the result tables of the water simulation (its own repository, `md-water`):
+
+```bash
+cd ../md-water
+python scripts/export_web.py --site ../portfolio-site
+```
+
+| Path | Content |
+| --- | --- |
+| `public/data/md/manifest.json` | box, time per frame, temperature and number of hydrogen bonds of each frame |
+| `public/data/md/liquid.bin` | positions as little-endian int16, frame by frame, scaled by `box_nm` / `scale` |
+| `public/data/md/hbonds.bin` | hydrogen bonds as uint16 pairs (hydrogen, acceptor oxygen) |
+| `src/data/md-results.json` | the numbers and curves on the page |
 
 When the data changes, name the simulation commit in the site commit, e.g.
 `Update nbody data from nbody-simulation 3f2a1c0`.
@@ -69,6 +96,7 @@ src/components/site/        header, footer, theme switch
 src/components/nbody/       replay viewer (three.js), sandbox, report figures
 src/components/{turing,fluid,md}/
 src/lib/                    simulation code that runs in the browser, project list, theme
+tests/                      tests of src/lib and of the data files
 public/thumbs/              project card images (light/ for the light theme)
 ```
 
@@ -77,9 +105,9 @@ thumbnails in `public/thumbs/`.
 
 ## Contributing and contact
 
-Corrections and questions are welcome as GitHub issues. Run `npm run lint` and `npm run build` before a
+Corrections and questions are welcome as GitHub issues. Run `npm run lint`, `npm test` and `npm run build` before a
 pull request.
 
 ## License
 
-No license has been chosen yet, so the code may be read but not reused without permission.
+MIT, see [LICENSE](LICENSE).

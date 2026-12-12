@@ -272,14 +272,14 @@ const ITEMS: Item[] = [
     before: "Velocity Verlet with a 1-day step gives Mercury a false perihelion precession and, through it, drives Mars' eccentricity up.",
     after: "Wisdom-Holman: exact Kepler orbits around the Sun plus planet-planet kicks.",
     numbers: [
-      [<>Mercury&apos;s precession, arcsec per century (about 532 expected)</>, <N key="a" k="precVerletOne" />, <N key="b" k="precWHFour" />],
+      [<>Mercury&apos;s precession, arcsec per century (converged run: <N k="precRef" />)</>, <N key="a" k="precVerletOne" />, <N key="b" k="precWHFour" />],
       ["Mars' largest eccentricity in 200 000 years", <N key="a" k="marsEmaxVerlet" />, <N key="b" k="marsEmaxWH" />],
     ],
     figure: precession,
     figureName: "precession",
     verdict: {
       take: "Wisdom-Holman gets Mercury right where Verlet fails.",
-      detail: <>Verlet with a 1-day step gives <N k="precVerletOne" />″ per century, Wisdom-Holman <N k="precWHFour" />″ with a 4-day step (about 532 expected), and Mars&apos; eccentricity stays below <N k="marsEmaxWH" /> instead of climbing to <N k="marsEmaxVerlet" />.</>,
+      detail: <>Verlet with a 1-day step gives <N k="precVerletOne" />″ per century, Wisdom-Holman <N k="precWHFour" />″ with a 4-day step. A converged run gives <N k="precRef" />″; the textbook value is 532″, but here the angle is measured in the reference plane and fitted over 1000 years. Mars&apos; eccentricity stays below <N k="marsEmaxWH" /> instead of climbing to <N k="marsEmaxVerlet" />.</>,
     },
   },
   {
@@ -376,7 +376,7 @@ export default function ValidationPage() {
             <table className="w-full max-w-3xl text-sm">
               <thead>
                 <tr className="text-left text-muted">
-                  <th className="py-1 font-normal" />
+                  <th className="py-1 font-normal"><span className="sr-only">quantity</span></th>
                   <th className="py-1 font-normal">before</th>
                   <th className="py-1 font-normal">after</th>
                 </tr>

@@ -13,6 +13,7 @@ export class System {
   vy: number[] = [];
   m: number[] = [];
   t = 0;
+  private e0 = NaN;
   private ax: number[] = [];
   private ay: number[] = [];
 
@@ -117,10 +118,21 @@ export class System {
     return e;
   }
 
-  /** Velocity for a circular orbit at (x, y) around the total mass at the origin, counter-clockwise. */
+  /** Count the energy error from the present state. */
+  resetError() {
+    this.e0 = this.energy();
+  }
+
+  /** |E - E0| / |E0| since the last resetError() */
+  energyError() {
+    return Math.abs((this.energy() - this.e0) / this.e0);
+  }
+
+  /** Velocity for a circular orbit at (x, y) around the total mass at the origin, counter-clockwise; at rest in the origin. */
   circularVelocity(x: number, y: number): [number, number] {
     const M = this.m.reduce((a, b) => a + b, 0);
     const r = Math.hypot(x, y);
+    if (r === 0) return [0, 0];
     const v = Math.sqrt(M / Math.max(r, SOFTENING));
     return [(-y / r) * v, (x / r) * v];
   }

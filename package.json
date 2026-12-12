@@ -2,11 +2,13 @@
   "name": "portfolio-site",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "dev": "next dev -H 127.0.0.1",
     "build": "next build",
-    "start": "next start -H 127.0.0.1",
-    "lint": "eslint"
+    "start": "python3 -m http.server 3000 --bind 127.0.0.1 --directory out",
+    "lint": "eslint",
+    "test": "tsc -p tests && node --test build/tests/tests/*.test.js"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

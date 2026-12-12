@@ -1,3 +1,6 @@
+import { fetchBytes, fetchJson } from "@/lib/fetch";
+import { BASE_PATH } from "@/lib/site";
+
 // Trajectory written by scripts/export_web.py in the md-water repository.
 export type Liquid = {
   run: string;
@@ -23,17 +26,15 @@ export type Trajectory = Liquid & {
   hbonds: Uint16Array;
 };
 
-const BASE = "/data/md";
+const BASE = `${BASE_PATH}/data/md`;
 
 export async function loadLiquid(): Promise<Trajectory> {
-  const res = await fetch(`${BASE}/manifest.json`);
-  if (!res.ok) throw new Error(`manifest.json: ${res.status}`);
-  const info: Liquid = await res.json();
-  const [pos, hb] = await Promise.all(["liquid.bin", "hbonds.bin"].map(async (file) => {
-    const r = await fetch(`${BASE}/${file}`);
-    if (!r.ok) throw new Error(`${file}: ${r.status}`);
-    return r.arrayBuffer();
-  }));
+  const info = await fetchJson<Liquid>(`${BASE}/manifest.json`);
+  const bonds = info.hbond_counts.reduce((a, b) => a + b, 0);
+  const [pos, hb] = await Promise.all([
+    fetchBytes(`${BASE}/liquid.bin`, info.frames * info.atoms * 3 * 2),
+    fetchBytes(`${BASE}/hbonds.bin`, bonds * 2 * 2),
+  ]);
   // little endian, x / box * scale
   const raw = new Int16Array(pos);
   const positions = new Float32Array(raw.length);

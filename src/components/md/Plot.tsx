@@ -22,9 +22,7 @@ type Props = {
   xLabel: string;
   yLabel: string;
   log?: boolean;
-  xMax?: number;
   yMin?: number;
-  yMax?: number;
   /** shaded x range with a caption */
   band?: { from: number; to: number; label: string };
   /** horizontal reference line */
@@ -62,15 +60,15 @@ const logTick = (v: number) => {
  * Line chart on one y axis, with a legend, end labels and a hover readout (nearest x for shared-x lines,
  * nearest point on log axes). Colours come from the theme's --series-N variables.
  */
-export default function Plot({ series, xLabel, yLabel, log, xMax, yMin, yMax, band, hline, format = (v) => v.toPrecision(3), ariaLabel }: Props) {
+export default function Plot({ series, xLabel, yLabel, log, yMin, band, hline, format = (v) => v.toPrecision(3), ariaLabel }: Props) {
   const [hover, setHover] = useState<{ sx: number; sy: number; rows: { s: Series; x: number; y: number }[] } | null>(null);
   const xs = series.flatMap((s) => s.x);
   const ys = series.flatMap((s) => s.y);
   const f = log ? Math.log10 : (v: number) => v;
   const x0 = log ? Math.min(...xs) / 1.3 : 0;
-  const x1 = xMax ?? (log ? Math.max(...xs) * 1.3 : Math.max(...xs));
+  const x1 = log ? Math.max(...xs) * 1.3 : Math.max(...xs);
   const y0 = yMin ?? (log ? Math.min(...ys) / 1.5 : 0);
-  const y1 = yMax ?? (log ? Math.max(...ys) * 1.5 : Math.max(...ys) * 1.05);
+  const y1 = Math.max(...ys) * (log ? 1.5 : 1.05);
   const px = (v: number) => M.left + ((f(v) - f(x0)) / (f(x1) - f(x0))) * (W - M.left - M.right);
   const py = (v: number) => H - M.bottom - ((f(v) - f(y0)) / (f(y1) - f(y0))) * (H - M.top - M.bottom);
   const xTicks = log ? decades(x0, x1) : niceTicks(x0, x1, 6);

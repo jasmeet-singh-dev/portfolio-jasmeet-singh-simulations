@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 
 import { LJSystem } from "@/lib/md";
+import { fitCanvas, whileVisible } from "@/lib/canvas";
 import { isLight } from "@/lib/theme";
+import { useReducedMotion } from "@/lib/motion";
 
 const N = 400;
 const BOX = 36.5;
@@ -19,7 +21,9 @@ const PHASES = [
 export default function MDSim() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [T, setT] = useState(0.15);
-  const [running, setRunning] = useState(true);
+  const reduce = useReducedMotion();
+  const [chosen, setRunning] = useState<boolean | null>(null);
+  const running = chosen ?? !reduce;
   const [readout, setReadout] = useState({ T: 0, u: 0 });
   const [system] = useState(() => {
     const s = new LJSystem(N, BOX);
@@ -35,18 +39,11 @@ export default function MDSim() {
   useEffect(() => {
     const c = canvas.current!;
     const ctx = c.getContext("2d")!;
-    let id = 0;
     let frame = 0;
-    const loop = () => {
+    return whileVisible(c, () => {
       const { T, running } = settings.current;
       if (running) for (let k = 0; k < STEPS_PER_FRAME; k++) system.step(DT, T);
-      const r = c.getBoundingClientRect();
-      const w = Math.round(r.width * devicePixelRatio);
-      const h = Math.round(r.height * devicePixelRatio);
-      if (c.width !== w || c.height !== h) {
-        c.width = w;
-        c.height = h;
-      }
+      fitCanvas(c);
       const light = isLight();
       ctx.fillStyle = light ? "#ece6dc" : "#0b0d17";
       ctx.fillRect(0, 0, c.width, c.height);
@@ -66,15 +63,12 @@ export default function MDSim() {
         ctx.fill();
       }
       if (++frame % 10 === 0) setReadout({ T: system.temperature(), u: system.potential / N });
-      id = requestAnimationFrame(loop);
-    };
-    id = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(id);
+    });
   }, [system]);
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_18rem]">
-      <canvas ref={canvas} className="w-full rounded-xl border border-line bg-space" style={{ height: "var(--sim-h, 32rem)" }} />
+      <canvas ref={canvas} role="img" aria-label="400 particles in a box, coloured by speed" className="w-full rounded-xl border border-line bg-space" style={{ height: "var(--sim-h, 32rem)" }} />
       <div className="flex flex-col gap-3 text-sm">
         <label className="flex flex-col gap-1">
           <span className="text-muted">Target temperature: {T.toFixed(2)}</span>
@@ -89,7 +83,7 @@ export default function MDSim() {
         </div>
         <div className="flex gap-2">
           <button className="rounded-md bg-accent/15 px-3 py-1.5 text-accent hover:bg-accent/25"
-                  onClick={() => setRunning((r) => !r)}>{running ? "Pause" : "Run"}</button>
+                  onClick={() => setRunning(!running)}>{running ? "Pause" : "Run"}</button>
           <button className="rounded-md bg-panel px-3 py-1.5 hover:bg-line" onClick={() => system.crystal(T)}>New crystal</button>
         </div>
         <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-muted">

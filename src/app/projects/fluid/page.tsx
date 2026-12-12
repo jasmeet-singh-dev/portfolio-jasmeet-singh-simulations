@@ -36,8 +36,8 @@ export default function FluidPage() {
             <>
               <p>96 × 96 grid, semi-Lagrangian advection (trace back along the flow and interpolate: stable for any
                 step, Stam 1999), Poisson equation by over-relaxed Gauss-Seidel starting from the last pressure.</p>
-              <p>The interpolation acts like extra viscosity, so the flow is more viscous than water and dye slowly
-                fades. Convection uses the Boussinesq approximation: density changes only enter through buoyancy.</p>
+              <p>The interpolation acts like extra viscosity, so the flow is more viscous than water and dye
+                smears out. The dye is also faded by 0.1 % per step on purpose, to keep the jet visible. Convection uses the Boussinesq approximation: density changes only enter through buoyancy.</p>
             </>
           ),
         },
